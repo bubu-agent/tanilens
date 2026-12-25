@@ -49,11 +49,9 @@ Token Factory API. No other inference provider is used.
 
 ## Links (fill in once published)
 
-- Public repo: https://github.com/bubu-agent/tanilens
-- Demo / hosted app: https://bubu-agent.github.io/tanilens/ (GitHub Pages, demo mode)
-  — or the FastAPI URL once deployed; the repo README has local run instructions.
-- Demo video (YouTube, ≤3 min): _TO BE ADDED after febri approves the video_
-  — see `video-script.md`; upload is Unlisted or Public on febri's channel.
+- Public repo: https://github.com/bubu-agent/tanilens — PUBLIC, Apache 2.0 detected by GitHub, README verified loading from raw.githubusercontent.com (25 Dec 2026)
+- Demo / hosted app: static demo works from `web/index.html` (GitHub Pages: enable Pages on the repo, or serve locally per README). Live backend needs the Token Factory key (see registration-prep.md).
+- Demo video (YouTube, ≤3 min): _TO BE UPLOADED after febri approves the video_ — draft v0 already rendered locally at `video/demo-video.mp4` (2:02, 1280×720, English TTS narration, real app screenshots, frames verified). Upload is Unlisted or Public on febri's channel — owner step in a browser.
 
 ## Partner tools used (select on the form)
 
