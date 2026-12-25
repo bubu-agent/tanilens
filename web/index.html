@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniLens — AI Crop-Health Agent for Indonesian Smallholders</title>
+<style>
+  :root { --green:#1b7a3d; --dark:#12351f; --bg:#f4f8f3; --card:#fff; --line:#d8e4d4; --muted:#5a6b58; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#1c2b1a; }
+  header { background:var(--dark); color:#fff; padding:28px 20px; }
+  header h1 { margin:0; font-size:28px; }
+  header p { margin:8px 0 0; opacity:.85; max-width:720px; }
+  main { max-width:860px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; }
+  .badge.demo { background:#fff3cd; color:#7a5b00; border:1px solid #e6c65a; }
+  .badge.live { background:#d9f2e2; color:#145c2e; border:1px solid #7cc79a; }
+  .badge.sev { background:#fde8e8; color:#8f1d1d; }
+  .samples { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+  .sample { border:1px solid var(--line); border-radius:10px; padding:10px; cursor:pointer; background:#fbfdfb; text-align:left; font:inherit; }
+  .sample:hover { border-color:var(--green); }
+  .sample svg { width:100%; height:90px; }
+  .sample b { display:block; margin-top:6px; }
+  .sample span { color:var(--muted); font-size:13px; }
+  input[type=file], input[type=text] { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font:inherit; margin:6px 0 10px; }
+  button.primary { background:var(--green); color:#fff; border:0; padding:12px 20px; border-radius:8px; font:inherit; font-weight:700; cursor:pointer; }
+  button.primary:disabled { opacity:.5; cursor:wait; }
+  label { font-weight:600; font-size:14px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .result h2 { margin:4px 0; }
+  .plan li, .plan ol li { margin:6px 0; }
+  .kv { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .kv span { background:#eef6ee; border-radius:6px; padding:4px 10px; font-size:13px; }
+  .warn { background:#fff8e1; border:1px solid #ecd27a; border-radius:8px; padding:10px 12px; font-size:14px; }
+  .disclaimer { font-size:13px; color:var(--muted); }
+  #status { min-height:20px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:20px; }
+  code { background:#eef2ee; padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌾 TaniLens</h1>
+  <p>An AI crop-health agent for Indonesian smallholder farmers. Photograph a sick leaf,
+  and TaniLens identifies the disease and writes a 7-day treatment plan a farmer can
+  actually afford — powered by NVIDIA Nemotron 3.5 Super VL on Nebius Token Factory.</p>
+</header>
+<main>
+  <div class="card">
+    <span id="modeBadge" class="badge demo">DEMO MODE — no API key needed</span>
+    <p class="muted" id="modeText">Try a sample case below, or upload your own photo.
+    Live diagnosis needs the backend with a Nebius Token Factory key
+    (<code>NEBIUS_API_KEY</code>). Demo cases are pre-computed samples, clearly labelled.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. Try a sample case</h2>
+    <div class="samples" id="samples"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. Or upload your own photo</h2>
+    <label for="photo">Leaf / plant photo (JPG or PNG, under 10 MB)</label>
+    <input type="file" id="photo" accept="image/*">
+    <label for="crop">Crop (optional hint, e.g. Rice, Tomato, Chilli)</label>
+    <input type="text" id="crop" placeholder="e.g. Rice">
+    <label><input type="checkbox" id="tavily"> Also search the web for the latest local guidance (Tavily, optional)</label><br><br>
+    <button class="primary" id="go">Diagnose with Nebius</button>
+    <p id="status" class="muted"></p>
+  </div>
+
+  <div class="card result" id="result" style="display:none"></div>
+
+  <div class="card">
+    <h2 style="margin-top:0">How it works</h2>
+    <ol>
+      <li><b>See:</b> your photo goes straight to <code>nvidia/Nemotron-3.5-Super-VL</code> through the Nebius Token Factory API (<code>https://api.tokenfactory.nebius.com/v1/</code>) — a direct call, never through a third-party router.</li>
+      <li><b>Plan:</b> <code>moonshotai/Kimi-K2.5</code> on the same Token Factory API turns the diagnosis into a 7-day treatment plan, organic-first, with a cost estimate in rupiah.</li>
+      <li><b>Ground (optional):</b> Tavily search adds the latest local extension guidance.</li>
+    </ol>
+    <p class="disclaimer">TaniLens gives decision support, not a professional diagnosis. When in doubt,
+    show the plant to your local agricultural extension officer (PPL). Never spray near
+    fish ponds or waterways, and always follow the label on any chemical product.</p>
+  </div>
+</main>
+<footer>TaniLens — Nebius AI Builder Hackathon · Apache 2.0 · <a href="https://github.com/bubu-agent/tanilens">github.com/bubu-agent/tanilens</a></footer>
+
+<script>
+const LEAF_SVG = (c1, c2) => `<svg viewBox="0 0 200 90" aria-hidden="true"><rect width="200" height="90" rx="8" fill="#e8f3e4"/><path d="M30 70 Q100 5 170 65 Q100 45 30 70Z" fill="${c1}"/><circle cx="90" cy="45" r="10" fill="${c2}"/><circle cx="120" cy="52" r="7" fill="${c2}"/><circle cx="70" cy="55" r="5" fill="${c2}"/></svg>`;
+
+// Demo cases embedded so the page also works as a static site (GitHub Pages).
+// Identical data lives in demo_data.json on the server.
+const DEMO = [
+  { id:"rice-blast", label:"Rice — Blast disease", hint:"Rice (padi)", svg:LEAF_SVG("#7fb069","#8a8a7a"),
+    result:{ crop:"Rice", diagnosis:"Rice blast (Pyricularia oryzae)", confidence:0.87, severity:"moderate",
+      visible_evidence:["Spindle-shaped grey lesions with dark brown borders on the leaf blade","Lesions concentrated on older leaves, centres turning pale grey"],
+      alternatives:["Bacterial leaf blight","Brown spot"], urgency:"Act within 2-3 days — blast spreads fast in warm, humid weather.",
+      plan:{ immediate_steps:["Remove the most infected leaves and bury or burn them away from the field","Stop overhead watering; drain excess standing water for 24 hours","Avoid extra nitrogen fertiliser until lesions stop spreading"],
+        treatment_7day:[{day:"Day 1-2",action:"Spray a neem-leaf extract or Trichoderma bio-fungicide in the late afternoon"},{day:"Day 3-4",action:"Check new leaves: if no new lesions appear, continue monitoring only"},{day:"Day 5-7",action:"If lesions keep spreading, apply a labelled blast fungicide (e.g. tricyclazole type) exactly as the label says"}],
+        organic_first:"Neem extract plus removing infected leaves costs almost nothing and slows blast early.",
+        chemical_option:"A tricyclazole-based fungicide, only if the disease keeps spreading — wear gloves and a mask, keep children and livestock away, never spray near fish ponds.",
+        estimated_cost_idr:"Rp20.000-Rp60.000 per 100 m2",
+        prevention:"Plant blast-resistant varieties next season and space seedlings wider for airflow. Rotate rice with a non-host crop after harvest.",
+        warning:"If more than half the field shows lesions, contact your local agricultural extension officer (PPL) before spraying."} } },
+  { id:"tomato-late-blight", label:"Tomato — Late blight", hint:"Tomato", svg:LEAF_SVG("#5da24a","#3d3d33"),
+    result:{ crop:"Tomato", diagnosis:"Late blight (Phytophthora infestans)", confidence:0.82, severity:"severe",
+      visible_evidence:["Dark, water-soaked blotches on leaf edges","White mould visible on the underside of leaves in humid conditions"],
+      alternatives:["Early blight (Alternaria)","Bacterial spot"], urgency:"Act today — late blight can destroy a tomato plot in under a week in wet weather.",
+      plan:{ immediate_steps:["Cut off all blighted leaves and fruit and dispose of them in a sealed bag — do not compost","Improve airflow: stake plants up and remove lower leaves","Water only at the soil, never on the leaves"],
+        treatment_7day:[{day:"Day 1-2",action:"Spray copper-based fungicide or Bacillus subtilis bio-fungicide, covering leaf undersides"},{day:"Day 3-4",action:"Repeat the spray after rain; remove any newly blighted leaves daily"},{day:"Day 5-7",action:"If spread stops, switch to weekly preventive spraying; harvest healthy fruit early"}],
+        organic_first:"Removing infected material daily plus a Bacillus subtilis spray is the cheapest first response.",
+        chemical_option:"A copper or mancozeb fungicide, only as the label directs — wear gloves and a mask, observe the pre-harvest waiting period on the label.",
+        estimated_cost_idr:"Rp25.000-Rp75.000 per 100 m2",
+        prevention:"Next season, use resistant varieties, rotate away from tomato/potato/chilli for 2 seasons, and mulch to stop soil splash.",
+        warning:"If stems turn dark and fruit rots, the infection is advanced — ask your local PPL for help the same day."} } },
+  { id:"chili-anthracnose", label:"Chilli — Anthracnose (fruit rot)", hint:"Chilli (cabai)", svg:LEAF_SVG("#c0392b","#e67e22"),
+    result:{ crop:"Chilli", diagnosis:"Anthracnose fruit rot (Colletotrichum spp.)", confidence:0.84, severity:"moderate",
+      visible_evidence:["Sunken, dark circular spots on ripening fruit","Orange-pink spore rings visible in the centre of older spots"],
+      alternatives:["Bacterial fruit spot","Sunscald"], urgency:"Act within 2 days — infected fruit rots fast and spreads spores by rain splash.",
+      plan:{ immediate_steps:["Pick and destroy all spotted fruit — do not leave them on the ground","Thin dense foliage so fruit dries quickly after rain","Stop overhead watering"],
+        treatment_7day:[{day:"Day 1-2",action:"Spray a Trichoderma or Bacillus bio-fungicide on fruit and leaves"},{day:"Day 3-4",action:"Mulch the soil under plants to stop rain splash carrying spores"},{day:"Day 5-7",action:"If new spots appear, apply a labelled anthracnose fungicide once, exactly as the label says"}],
+        organic_first:"Sanitation (removing infected fruit) plus mulch is free and removes most of the spores.",
+        chemical_option:"A chlorothalonil or mancozeb fungicide, only if spots keep appearing — wear gloves and a mask, respect the pre-harvest interval.",
+        estimated_cost_idr:"Rp15.000-Rp50.000 per 100 m2",
+        prevention:"Use clean seed, rotate chilli with non-solanaceous crops, and harvest fruit as soon as it ripens.",
+        warning:"If most fruit on a plant is spotted, uproot the plant and ask your local PPL about resistant varieties."} } },
+];
+
+const samplesEl = document.getElementById("samples");
+DEMO.forEach(c => {
+  const b = document.createElement("button");
+  b.className = "sample"; b.type = "button";
+  b.innerHTML = c.svg + `<b>${c.label}</b><span>Sample case — demo output</span>`;
+  b.onclick = () => showResult(c.result, "demo");
+  samplesEl.appendChild(b);
+});
+
+// Deep link: ?case=rice-blast opens that sample case on load (used by the
+// demo video screenshots and shareable case links).
+const wanted = new URLSearchParams(location.search).get("case");
+if (wanted) {
+  const found = DEMO.find(c => c.id === wanted);
+  if (found) setTimeout(() => showResult(found.result, "demo"), 300);
+}
+
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
+function showResult(r, mode){
+  const el = document.getElementById("result");
+  const p = r.plan || {};
+  el.style.display = "block";
+  el.innerHTML = `
+    <span class="badge ${mode === "live" ? "live" : "demo"}">${mode === "live" ? "LIVE — Nebius Token Factory" : "DEMO — pre-computed sample"}</span>
+    <span class="badge sev">Severity: ${esc(r.severity)}</span>
+    <h2>${esc(r.diagnosis)}</h2>
+    <div class="kv"><span>Crop: ${esc(r.crop)}</span><span>Confidence: ${Math.round((r.confidence||0)*100)}%</span><span>Model: ${esc(r.model || "nvidia/Nemotron-3.5-Super-VL")}</span></div>
+    <p><b>What the model saw:</b></p>
+    <ul>${(r.visible_evidence||[]).map(e=>`<li>${esc(e)}</li>`).join("")}</ul>
+    <p><b>Urgency:</b> ${esc(r.urgency)}</p>
+    <p><b>Other possibilities:</b> ${esc((r.alternatives||[]).join(", "))}</p>
+    ${p.immediate_steps ? `<h3>Do this now</h3><ol class="plan">${p.immediate_steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>
+    <h3>7-day plan</h3><ul class="plan">${(p.treatment_7day||[]).map(t=>`<li><b>${esc(t.day)}:</b> ${esc(t.action)}</li>`).join("")}</ul>
+    <p><b>Organic first:</b> ${esc(p.organic_first)}</p>
+    <p><b>Chemical option:</b> ${esc(p.chemical_option)}</p>
+    <p><b>Estimated cost:</b> ${esc(p.estimated_cost_idr)}</p>
+    <p><b>Prevention:</b> ${esc(p.prevention)}</p>
+    <div class="warn">⚠️ ${esc(p.warning)}</div>` : `<p class="muted">No treatment plan returned.</p>`}
+    ${(r.grounded_sources||[]).length ? `<h3>Latest guidance (Tavily)</h3><ul>${r.grounded_sources.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> — ${esc(s.snippet)}</li>`).join("")}</ul>` : ""}`;
+  el.scrollIntoView({behavior:"smooth"});
+}
+
+fetch("/api/health").then(r=>r.json()).then(h=>{
+  if (h.nebius_configured){
+    document.getElementById("modeBadge").className = "badge live";
+    document.getElementById("modeBadge").textContent = "LIVE MODE — Nebius Token Factory connected";
+    document.getElementById("modeText").textContent = "Live mode: your photo is diagnosed by NVIDIA Nemotron 3.5 Super VL on Nebius Token Factory. Sample cases still work in demo form.";
+  }
+}).catch(()=>{ /* static hosting: demo mode only */ });
+
+document.getElementById("go").onclick = async () => {
+  const file = document.getElementById("photo").files[0];
+  const status = document.getElementById("status");
+  const btn = document.getElementById("go");
+  if (!file){ status.textContent = "Please choose a photo first — or try a sample case above."; return; }
+  btn.disabled = true; status.textContent = "Sending your photo to Nemotron 3.5 Super VL on Nebius Token Factory…";
+  try {
+    const fd = new FormData();
+    fd.append("photo", file);
+    fd.append("crop_hint", document.getElementById("crop").value);
+    fd.append("use_tavily", document.getElementById("tavily").checked);
+    const res = await fetch("/api/diagnose", { method:"POST", body:fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+    status.textContent = "";
+    showResult(data, "live");
+  } catch (e) {
+    status.textContent = "Live diagnosis is not available right now (" + e.message + "). The three sample cases above still work in demo mode.";
+  } finally { btn.disabled = false; }
+};
+</script>
+</body>
+</html>
